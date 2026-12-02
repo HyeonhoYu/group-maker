@@ -103,7 +103,7 @@ input[type=number],input[type=text],select{border:1px solid var(--line);border-r
 
 .stage{margin-top:44px;position:relative;background:var(--surface);border:1px solid var(--line);border-radius:30px;padding:16px 22px 22px;min-height:620px;box-shadow:var(--shadow);overflow:hidden}
 @media (max-width:920px){.stage{margin-top:0}}
-.tabs{display:flex;gap:6px;align-items:center;padding:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:18px;margin-bottom:18px;overflow-x:auto}
+.tabs{display:flex;gap:6px;align-items:center;padding:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:18px;margin-bottom:18px;flex-wrap:wrap}
 .tab{flex:none;border:0;background:transparent;border-radius:13px;padding:8px 16px;font-weight:800;color:var(--muted);font-family:"Baloo 2",system-ui,sans-serif;font-size:1.08rem;display:inline-flex;gap:7px;align-items:center}
 .tab svg{width:20px;height:20px}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -294,6 +294,15 @@ body.big .gfrog{width:58px}
 .who small{color:var(--muted)}
 .order li.fin{opacity:.5}
 .order li.fin .who b{text-decoration:line-through}
+.prbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:-4px 0 16px}
+.prbar .seg{width:260px}
+.prsrc{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--muted)}
+.prsrc select{font-weight:700;color:var(--ink);min-width:170px}
+.prempty{display:flex;align-items:center;gap:18px;padding:24px;border-radius:24px;background:var(--surface-2);margin-top:6px}
+.prempty img{width:150px;flex:none}
+.prempty b{display:block;font-family:"Baloo 2",system-ui,sans-serif;font-size:1.6rem;color:var(--ink);line-height:1.1}
+.prempty span{display:block;color:var(--muted);margin:4px 0 10px}
+@media (max-width:640px){.prempty{flex-direction:column;text-align:center}}
 
 footer{margin-top:22px;color:var(--muted);font-size:.85rem;display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
 .sig{width:6px;height:6px;border-radius:50%;background:var(--line);display:inline-block}
@@ -536,7 +545,7 @@ footer{margin-top:22px;color:var(--muted);font-size:.85rem;display:flex;align-it
       <li><b>Press Make groups.</b> Shuffle shows every group at once. Spin the wheel picks one student at a time. Use the + and − buttons on each group to give points.</li>
       <li><b>Timer.</b> Pick a quick time or set your own. A chime plays at one minute left and when time is up.</li>
       <li><b>Stations.</b> Name your stations, set the minutes, and press Start round. When time is up, every group moves to the next station.</li>
-      <li><b>Who presents.</b> Pick the next group to present, or pick the whole order at once.</li>
+      <li><b>Who presents.</b> Choose Groups or Students. Pick one at a time with Pick next, or set the whole order with Pick all. In Students mode, you can pick from the whole class or from one group.</li>
       <li><b>Eyes on me.</b> Press the yellow button to fill the screen with a stop signal. The timer pauses and starts again when you tap to close.</li>
       <li><b>Big screen.</b> Press Big screen to hide the setup panels and make everything larger for the projector. Press it again to go back.</li>
       <li><b>Class goal.</b> Every star a group earns also counts toward the class goal. Press Edit goal to set the number of stars and the reward. When the class reaches it, Frog Baby celebrates.</li>
@@ -544,7 +553,7 @@ footer{margin-top:22px;color:var(--muted);font-size:.85rem;display:flex;align-it
     <p class="hint">Everything stays saved in this browser, so it’s ready next time.</p>
     <details>
       <summary>Version notes</summary>
-      <p>Version 1.4</p>
+      <p>Version 1.5</p>
       <p>Hidden teacher settings open when you click the round logo three times, press and hold it for one second, or press Alt + Shift + S. There you can place students in groups and keep pairs apart, while the screen still shuffles and spins like normal. Each class keeps its own settings. Alt + Shift + S also works in Big screen mode.</p>
       <p>When teacher settings are on, the small dot next to Group Maker at the bottom of the page turns darker. Open the settings before you connect to the projector.</p>
     </details>
@@ -587,7 +596,7 @@ const STAR = '<svg class="star"><use href="#starIcon"/></svg>';
 function newId(){ return 'c' + Date.now().toString(36) + Math.floor(Math.random()*1e6).toString(36); }
 function blankSecret(){ return { on:false, fixed:{}, apart:[] }; }
 function blankGoal(){ return { target:30, reward:'', count:0, done:false }; }
-function blankClass(name){ return { id:newId(), name, namesText:'', secret:blankSecret(), plan:null, points:[], st:{ text:'', minutes:10, round:0 }, pres:{ order:[], done:[] }, goal:blankGoal() }; }
+function blankClass(name){ return { id:newId(), name, namesText:'', secret:blankSecret(), plan:null, points:[], st:{ text:'', minutes:10, round:0 }, pres:{ order:[], done:{}, mode:'groups', sorder:[], sdone:{}, src:'all' }, goal:blankGoal() }; }
 
 let state = { classes:[], current:null, mode:'groups', value:4, reveal:'shuffle', naming:'numbers', customNames:'', sound:true };
 try {
@@ -608,7 +617,8 @@ if (!state.classes.length) { const c = blankClass('My class'); state.classes = [
 state.classes.forEach(c => {
   c.secret = Object.assign(blankSecret(), c.secret || {});
   c.st = Object.assign({ text:'', minutes:10, round:0 }, c.st || {});
-  c.pres = Object.assign({ order:[], done:[] }, c.pres || {});
+  c.pres = Object.assign({ order:[], done:{}, mode:'groups', sorder:[], sdone:{}, src:'all' }, c.pres || {});
+  if (Array.isArray(c.pres.done)) c.pres.done = Object.assign({}, c.pres.done);
   c.goal = Object.assign(blankGoal(), c.goal || {});
   if (!Array.isArray(c.points)) c.points = [];
   if (c.plan && !Array.isArray(c.plan)) c.plan = null;
@@ -834,7 +844,8 @@ stage.addEventListener('click', e => {
   else if (a === 'prNext') pickPresenter(false);
   else if (a === 'prAll') pickAll();
   else if (a === 'prReset') presReset();
-  else if (a === 'prDone') presToggle(+b.dataset.g);
+  else if (a === 'prDone') presToggle(b.dataset.k);
+  else if (a === 'prMode') presSetMode(b.dataset.v);
 });
 
 function renderEmpty(){
@@ -917,7 +928,7 @@ function make(){
   const c = cls();
   c.plan = buildPlan(names, G);
   c.points = Array(G).fill(0);
-  c.pres = { order:[], done:[] };
+  c.pres = { order:[], done:{}, mode:c.pres.mode || 'groups', sorder:c.pres.sorder || [], sdone:c.pres.sdone || {}, src:'all' };
   c.st.round = 0;
   showRotateBanner = false;
   if (timer.mode === 'station') tSet(timer.total, 'free');
@@ -1260,67 +1271,121 @@ function stationReset(){
 }
 
 /* ---------- Who presents ---------- */
+function presMode(){ return cls().pres.mode === 'students' ? 'students' : 'groups'; }
+function groupOf(name){ const p = cls().plan; if (!p) return -1; for (let g=0; g<p.length; g++) if (p[g].includes(name)) return g; return -1; }
+function srcPool(){
+  const c = cls(), src = c.pres.src;
+  if (src !== 'all' && c.plan && c.plan[+src]) return [...new Set(c.plan[+src])];
+  return uniqueNames();
+}
+function studentOrder(){ const all = new Set(uniqueNames()); return cls().pres.sorder.filter(n => all.has(n)); }
+function itemLabel(x){ return presMode() === 'students' ? x : groupLabel(x); }
+function itemColor(x){ if (presMode() === 'students') { const g = groupOf(x); return g >= 0 ? colorOf(g) : null; } return colorOf(x); }
+function setDrum(x){
+  const d = $('#drum'), t = $('#drumText'); if (!d) return;
+  t.textContent = itemLabel(x);
+  const col = itemColor(x); if (col) d.style.setProperty('--g', col); else d.style.removeProperty('--g');
+}
 function renderPresenters(){
   presToken++; allRun++; presBusy = false;
-  const v = $('#view-presenters'), c = cls();
-  if (!c.plan) { v.innerHTML = needGroups(IMG.gift, 'Who presents first?'); return; }
-  v.innerHTML =
-    '<div class="stagebar"><div class="ttl"><img src="' + IMG.gift + '" alt=""><h2>Who presents first?</h2></div><div class="actions">' +
+  const v = $('#view-presenters'), c = cls(), mode = presMode();
+  if (c.pres.src !== 'all' && !(c.plan && c.plan[+c.pres.src])) c.pres.src = 'all';
+  const title = mode === 'students' ? 'Who goes next?' : 'Who presents first?';
+  let srcSel = '';
+  if (mode === 'students') {
+    let opts = '<option value="all"' + (c.pres.src === 'all' ? ' selected' : '') + '>Whole class</option>';
+    if (c.plan) c.plan.forEach((_,g) => { opts += '<option value="' + g + '"' + (String(g) === String(c.pres.src) ? ' selected' : '') + '>' + esc(groupLabel(g)) + '</option>'; });
+    srcSel = '<label class="prsrc">Pick from <select id="prSrc">' + opts + '</select></label>';
+  }
+  const head =
+    '<div class="stagebar"><div class="ttl"><img src="' + IMG.gift + '" alt=""><h2>' + title + '</h2></div><div class="actions">' +
     '<button class="btn go" type="button" data-act="prNext" id="prNext">' + STAR + 'Pick next</button>' +
     '<button class="btn" type="button" data-act="prAll" id="prAll">Pick all</button>' +
     '<button class="btn" type="button" data-act="prReset">Start over</button></div></div>' +
-    '<div class="drum" id="drum"><span id="drumText"></span></div><ol class="order" id="order"></ol>';
+    '<div class="prbar"><div class="seg" role="group" aria-label="Pick groups or students">' +
+    '<button type="button" data-act="prMode" data-v="groups" aria-pressed="' + (mode === 'groups') + '">Groups</button>' +
+    '<button type="button" data-act="prMode" data-v="students" aria-pressed="' + (mode === 'students') + '">Students</button></div>' + srcSel + '</div>';
+  if (mode === 'groups' && !c.plan) {
+    v.innerHTML = head + '<div class="prempty"><img class="bob" src="' + IMG.look + '" alt=""><div><b>Make your groups first</b><span>Or switch to Students to pick one student at a time.</span><button class="btn sm" type="button" data-act="goGroups">Go to groups</button></div></div>';
+    $('#prNext').disabled = true; $('#prAll').disabled = true;
+    return;
+  }
+  if (mode === 'students' && !uniqueNames().length) {
+    v.innerHTML = head + '<div class="prempty"><img class="bob" src="' + IMG.look + '" alt=""><div><b>Add students first</b><span>Type your class list on the left, then come back here.</span></div></div>';
+    $('#prNext').disabled = true; $('#prAll').disabled = true;
+    return;
+  }
+  v.innerHTML = head + '<div class="drum" id="drum"><span id="drumText"></span></div><ol class="order" id="order"></ol>';
+  const sel = $('#prSrc');
+  if (sel) sel.addEventListener('change', e => { c.pres.src = e.target.value; save(); renderPresenters(); });
   paintOrder(-1); updatePres();
-  const ord = c.pres.order;
-  if (ord.length && remainingPres().length) { const g = ord[ord.length-1]; $('#drumText').textContent = groupLabel(g); $('#drum').style.setProperty('--g', colorOf(g)); }
+  const ord = mode === 'students' ? studentOrder() : c.pres.order;
+  if (ord.length && remainingPres().length) setDrum(ord[ord.length-1]);
 }
-function remainingPres(){ const c = cls(); return c.plan.map((_,g)=>g).filter(g => !c.pres.order.includes(g)); }
+function remainingPres(){
+  const c = cls();
+  if (presMode() === 'students') { const picked = new Set(c.pres.sorder); return srcPool().filter(n => !picked.has(n)); }
+  if (!c.plan) return [];
+  return c.plan.map((_,g)=>g).filter(g => !c.pres.order.includes(g));
+}
 function paintOrder(newIdx){
   const c = cls(), ol = $('#order'); if (!ol) return;
+  if (presMode() === 'students') {
+    ol.innerHTML = studentOrder().map((n,i) => {
+      const g = groupOf(n), fin = !!c.pres.sdone[n];
+      return '<li class="' + (fin ? 'fin' : '') + (i === newIdx ? ' new' : '') + '" style="--g:' + (g >= 0 ? colorOf(g) : 'var(--accent)') + '"><span class="num">' + (i+1) + '</span><div class="who"><b>' + esc(n) + '</b>' +
+        (g >= 0 ? '<small class="gl" data-g="' + g + '">' + esc(groupLabel(g)) + '</small>' : '') + '</div>' +
+        '<button class="btn sm" type="button" data-act="prDone" data-k="' + esc(n) + '">' + (fin ? 'Undo' : 'Done') + '</button></li>';
+    }).join('');
+    return;
+  }
   ol.innerHTML = c.pres.order.map((g,i) => {
     const fin = !!c.pres.done[g];
     return '<li class="' + (fin ? 'fin' : '') + (i === newIdx ? ' new' : '') + '" style="--g:' + colorOf(g) + '"><span class="num">' + (i+1) + '</span><div class="who"><b class="gl" data-g="' + g + '">' + esc(groupLabel(g)) + '</b><small>' + esc(c.plan[g].join(', ')) + '</small></div>' +
-      '<button class="btn sm" type="button" data-act="prDone" data-g="' + g + '">' + (fin ? 'Undo' : 'Done') + '</button></li>';
+      '<button class="btn sm" type="button" data-act="prDone" data-k="' + g + '">' + (fin ? 'Undo' : 'Done') + '</button></li>';
   }).join('');
 }
 function updatePres(){
-  const rem = remainingPres();
+  const rem = remainingPres(), students = presMode() === 'students';
   const n = $('#prNext'), a = $('#prAll');
   if (n) n.disabled = presBusy || !rem.length;
   if (a) a.disabled = presBusy || !rem.length;
   const dt = $('#drumText');
   if (dt && !presBusy) {
     const d = $('#drum');
-    if (!rem.length) { dt.textContent = 'Everyone has a turn!'; d.style.removeProperty('--g'); }
-    else if (!cls().pres.order.length) { dt.textContent = 'Who will it be?'; d.style.removeProperty('--g'); }
+    const picked = students ? studentOrder().length : cls().pres.order.length;
+    if (!rem.length) { dt.textContent = students && cls().pres.src !== 'all' ? 'All done in ' + groupLabel(+cls().pres.src) + '!' : 'Everyone has a turn!'; d.style.removeProperty('--g'); }
+    else if (!picked) { dt.textContent = 'Who will it be?'; d.style.removeProperty('--g'); }
   }
 }
 function pickPresenter(fast){
   if (presBusy) return Promise.resolve();
-  const c = cls(), rem = remainingPres();
+  const c = cls(), rem = remainingPres(), students = presMode() === 'students';
   if (!rem.length) return Promise.resolve();
   presBusy = true; updatePres();
   const my = ++presToken;
   const choice = rem[Math.floor(Math.random()*rem.length)];
-  const drum = $('#drum'), dt = $('#drumText');
-  const steps = reduceMotion() ? 1 : (fast ? 10 : 22);
-  let i = 0, last = -1;
+  const drum = $('#drum');
+  const steps = reduceMotion() ? 1 : (fast ? (students ? 7 : 10) : 22);
+  let i = 0, last = null;
   return new Promise(res => {
     function step(){
       if (my !== presToken) { res(); return; }
       i++;
       if (i >= steps) {
-        dt.textContent = groupLabel(choice); drum.style.setProperty('--g', colorOf(choice));
+        setDrum(choice);
         drum.classList.remove('landed'); void drum.offsetWidth; drum.classList.add('landed');
-        c.pres.order.push(choice); save(); paintOrder(c.pres.order.length - 1);
+        if (students) c.pres.sorder.push(choice); else c.pres.order.push(choice);
+        save();
+        paintOrder((students ? studentOrder().length : c.pres.order.length) - 1);
         if (!fast) tone(1175, 0, 0.3, 0.15);
-        setTimeout(() => { if (my === presToken) { presBusy = false; updatePres(); } res(); }, fast ? 450 : 800);
+        setTimeout(() => { if (my === presToken) { presBusy = false; updatePres(); } res(); }, fast ? 400 : 800);
         return;
       }
-      let g = rem[Math.floor(Math.random()*rem.length)];
-      if (rem.length > 1 && g === last) g = rem[(rem.indexOf(g)+1) % rem.length];
-      last = g;
-      dt.textContent = groupLabel(g); drum.style.setProperty('--g', colorOf(g));
+      let x = rem[Math.floor(Math.random()*rem.length)];
+      if (rem.length > 1 && x === last) x = rem[(rem.indexOf(x)+1) % rem.length];
+      last = x;
+      setDrum(x);
       setTimeout(step, 50 + Math.pow(i/steps, 2) * (fast ? 110 : 260));
     }
     step();
@@ -1330,8 +1395,19 @@ async function pickAll(){
   const my = ++allRun;
   while (my === allRun && remainingPres().length && currentTab === 'presenters') await pickPresenter(true);
 }
-function presReset(){ const c = cls(); c.pres = { order:[], done:[] }; save(); renderPresenters(); }
-function presToggle(g){ const c = cls(); c.pres.done[g] = !c.pres.done[g]; save(); paintOrder(-1); }
+function presReset(){
+  const c = cls();
+  if (presMode() === 'students') { c.pres.sorder = []; c.pres.sdone = {}; }
+  else { c.pres.order = []; c.pres.done = {}; }
+  save(); renderPresenters();
+}
+function presToggle(k){
+  const c = cls();
+  if (presMode() === 'students') c.pres.sdone[k] = !c.pres.sdone[k];
+  else c.pres.done[k] = !c.pres.done[k];
+  save(); paintOrder(-1);
+}
+function presSetMode(m){ const c = cls(); if (presBusy) return; c.pres.mode = m; save(); renderPresenters(); }
 
 /* ---------- Teacher settings (hidden) ---------- */
 const overlay = $('#overlay');
